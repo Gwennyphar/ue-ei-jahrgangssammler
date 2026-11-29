@@ -1,0 +1,1 @@
+window.EUROKAT_DETAIL = {};

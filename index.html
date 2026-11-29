@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ü-Ei Jahrgangssammler</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#231f1a;--mut:#7a7166;--acc:#e8a200;--ok:#2f9e5b;--line:#e6e0d6}
+@media(prefers-color-scheme:dark){:root{--bg:#16130f;--card:#221e18;--ink:#f1ece3;--mut:#9b9284;--line:#362f26}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{padding:2rem 1rem 1rem;max-width:1100px;margin:auto}
+h1{margin:0;font-size:1.8rem}h1 span{color:var(--acc)}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:.6rem 0 .2rem}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.mut{color:var(--mut);font-size:.9rem}
+.wrap{max-width:1100px;margin:auto;padding:0 1rem 4rem}
+.tabs,.tools{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.45rem .8rem}
+button{cursor:pointer}button.on{background:var(--acc);color:#231f1a;border-color:var(--acc);font-weight:600}
+input[type=search]{flex:1;min-width:180px}
+.serie{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:.8rem 0;overflow:hidden}
+.serie>summary{list-style:none;cursor:pointer;padding:.8rem 1rem;display:flex;gap:1rem;align-items:center;justify-content:space-between}
+.serie>summary b{font-size:1.05rem}
+.cnt{white-space:nowrap;font-size:.85rem;color:var(--mut)}.cnt.full{color:var(--ok);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.6rem;padding:0 1rem 1rem}
+.item{display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:.6rem;cursor:pointer;transition:.15s}
+.item:hover{border-color:var(--acc)}
+.item.have{background:color-mix(in srgb,var(--ok) 14%,var(--card));border-color:var(--ok)}
+.item input{width:1.2rem;height:1.2rem;margin-top:.2rem;accent-color:var(--ok)}
+.item img{width:64px;height:64px;object-fit:contain;border-radius:6px;cursor:zoom-in}
+.nr{font-size:.75rem;color:var(--mut)}
+.lb{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:9}
+.lb.show{display:grid}.lb figure{margin:0;text-align:center;color:#fff;max-width:88vw}
+.lb img{max-width:88vw;max-height:76vh;border-radius:10px}
+.lb figcaption{white-space:pre-line;margin-top:.6rem;font-size:.95rem}
+.lb button{position:absolute;background:#0008;color:#fff;border:0;font-size:2rem;padding:.3rem .9rem}
+#lbp{left:.5rem;top:45%}#lbnx{right:.5rem;top:45%}#lbx{right:.5rem;top:.5rem}
+.sbtn{font-size:.8rem;padding:.25rem .6rem;margin-left:.5rem}
+.nsum{display:block}.acts{display:block;margin-top:.3rem}.sbtn.hasn{border-color:var(--acc);font-weight:600}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:1.2rem;max-width:520px;width:92vw}
+dialog::backdrop{background:#0009}
+dialog label{display:block;margin:.7rem 0 .2rem;font-size:.85rem;color:var(--mut)}
+dialog input,dialog select,dialog textarea{width:100%}
+dialog textarea{min-height:7rem;resize:vertical;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.45rem .8rem}
+.drow{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem}
+.yh{margin:1.4rem 0 .2rem;font-size:1.2rem;color:var(--acc)}
+.serie.doc{opacity:.55}.serie.doc:hover,.serie.doc[open]{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ü-Ei <span>Jahrgangssammler</span></h1>
+  <div class="bar"><i id="pbar"></i></div>
+  <div class="mut" id="ptxt"></div>
+</header>
+<div class="wrap">
+  <div class="tabs" id="tabs"></div>
+  <div class="tools">
+    <select id="mode" title="Ansicht"><option value="kind">⭐ Meine Kindheit</option><option value="all">📚 Alles (Dokumentation)</option></select>
+    <input type="search" id="q" placeholder="Suche in allen Jahren (Name, Nummer oder Jahr) …">
+    <select id="flt"><option value="all">Alle</option><option value="miss">Fehlt noch</option><option value="have">Habe ich</option></select>
+    <button id="exp">⬇ Sammlung speichern (JSON)</button>
+    <button id="imp">⬆ Laden</button>
+    <button id="jall" title="Alle Serien des gewählten Jahres als Kindheits-Serien markieren">⭐ Jahr komplett markieren</button>
+    <button id="jnone" title="Markierungen des gewählten Jahres entfernen">☆ Jahr leeren</button>
+    <button id="nexp" title="Alle Notizen als Tabelle (für Excel, Archiv oder Museum)">📄 Notizen exportieren (CSV)</button>
+    <button id="abg">🔍 Abgleich mit euro-kat</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </div>
+  <div id="abgleich" class="serie" style="display:none;padding:1rem"></div>
+  <div id="list"></div>
+</div>
+<dialog id="nd">
+  <div class="mut" id="nctx"></div>
+  <h3 id="ntitle" style="margin:.2rem 0 .4rem"></h3>
+  <label for="nwann">Wann hatte ich es? (z. B. Sommer 1991, 1. Klasse)</label>
+  <input id="nwann" type="text">
+  <label for="nherk">Wie bekommen?</label>
+  <select id="nherk"><option value="">– bitte wählen –</option><option>Selbst aus dem Ei geholt</option><option>Getauscht</option><option>Zum Geburtstag</option><option>Zum Kindertag</option><option>Zu Weihnachten</option><option>Zu Ostern</option><option>Geschenk (anderer Anlass)</option><option>Später dazugekauft</option><option>Unbekannt</option></select>
+  <label for="nvon">Von wem / Anlass genauer (z. B. Tausch mit Nachbar, 7. Geburtstag, Oma)</label>
+  <input id="nvon" type="text">
+  <label for="ntext">Erinnerung / Notizen (z. B. Zustand, Geschichte, Besonderheiten)</label>
+  <textarea id="ntext"></textarea>
+  <div class="drow"><button id="ndel">Löschen</button><button id="ncancel">Abbrechen</button><button id="nsave" class="on">Speichern</button></div>
+</dialog>
+<div class="lb" id="lb"><button id="lbp">‹</button><figure><img id="lbimg" alt=""><figcaption id="lbcap"></figcaption><div class="mut" id="lbn"></div></figure><button id="lbnx">›</button><button id="lbx">✕</button></div>
+
+<script src="data/ueier.js"></script>
+<script src="data/eurokat.js"></script>
+<script src="data/eurokat_detail.js" onerror="void 0"></script>
+<script>
+const DATA = window.UEIER || {};
+const AB_JAHR = 1988; // Jahre davor werden ausgeblendet (Kindheit: Reste 88/89 bis 1996) – bei Bedarf Zahl ändern
+const norm = s => s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss')
+  .replace(/\(.*?\)/g,'').replace(/(19)?\d{2}$/,'').replace(/[^a-z0-9]/g,'');
+const matches = (a, b) => a === b || (Math.min(a.length, b.length) >= 6 && (a.includes(b) || b.includes(a)));
+// euro-kat: Serien, die bei ueei-sammler fehlen (und ganze Jahre wie 1989), werden ergänzt
+const DET = window.EUROKAT_DETAIL || {};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const findDet = (y, n) => {
+  const list = DET[y] || [], k = norm(n);
+  const ex = list.find(x => norm(x.serie) === k); if (ex) return ex;
+  const c = list.filter(x => matches(norm(x.serie), k)); return c.length === 1 ? c[0] : null;
+};
+const mk = (y, n) => {
+  const d = findDet(y, n);
+  const items = d && d.items.length ? d.items.map(i => ({ nr: i.nr, name: i.name, info: (i.info || []).join(' · '), bem: i.bem, fotos: i.fotos || [],
+    img: i.fotos && i.fotos[0] ? i.fotos[0].img : undefined })) : [{ nr: '', name: 'Serie vorhanden' }];
+  return { serie: n, typ: 'nur euro-kat', extra: true, ek: d, items };
+};
+Object.keys(window.EUROKAT || {}).forEach(y => {
+  const names = window.EUROKAT[y];
+  if (!DATA[y]) { DATA[y] = names.map(n => mk(y, n)); return; }
+  const mine = DATA[y].map(s => norm(s.serie));
+  names.filter(n => !mine.some(m => matches(m, norm(n)))).forEach(n => DATA[y].push(mk(y, n)));
+});
+// Serien aus den Detaildaten, die weder bei ueei-sammler noch in der Namensliste stehen (z. B. die 80er Jahre)
+Object.keys(DET).forEach(y => {
+  if (!DATA[y]) DATA[y] = [];
+  DET[y].forEach(d => { const k = norm(d.serie); if (!DATA[y].some(s => matches(norm(s.serie), k))) DATA[y].push(mk(y, d.serie)); });
+});
+Object.keys(DATA).forEach(y => { if (+y < AB_JAHR) delete DATA[y]; });
+const sorted = {}; Object.keys(DATA).sort().forEach(k => sorted[k] = DATA[k]);
+Object.keys(DATA).forEach(k => delete DATA[k]); Object.assign(DATA, sorted);
+Object.keys(DATA).forEach(y => DATA[y].forEach(s => { if (!s.ek) s.ek = findDet(y, s.serie); }));
+// Beipackzettel einer Figur: 1) eigene BPZ (Dateiname), 2) gleiche Nummer bei euro-kat, 3) BPZ der Serie
+const bpzFor = (y, s, it) => {
+  const mapf = a => a.map(f => ({ src: f.img, text: f.text }));
+  if (it.fotos && it.fotos.length) return mapf(it.fotos);
+  if (it.nr) {
+    const withB = i => i.nr === it.nr && i.fotos && i.fotos.length;
+    const own = s.ek ? s.ek.items.filter(withB) : [];
+    const pool = own.length ? own : (DET[y] || []).flatMap(d => d.items.filter(withB));
+    if (pool.length) { const k = norm(it.name); return mapf((pool.find(i => norm(i.name) === k) || pool[0]).fotos); }
+  }
+  return s.ek && s.ek.bpz ? mapf(s.ek.bpz) : [];
+};
+const gallery = d => [...(d.bpz || []).map(b => ({ src: b.img, text: b.text || 'BPZ' })),
+  ...d.items.flatMap(i => (i.fotos || []).map(f => ({ src: f.img, text: i.name + (f.text ? '\n' + f.text : '') })))];
+let LB = { list: [], i: 0 };
+function showLB() { const f = LB.list[LB.i]; document.getElementById('lbimg').src = f.src; document.getElementById('lbcap').textContent = (f.text || '').replace(/Rueckseite/g, 'Rückseite'); document.getElementById('lbn').textContent = LB.list.length > 1 ? (LB.i + 1) + ' / ' + LB.list.length : ''; document.getElementById('lb').classList.add('show'); }
+function openLB(list, i) { if (!list.length) return; LB = { list, i: i || 0 }; showLB(); }
+const KEY = 'ueei-sammlung-v1';
+let have = {};
+try { have = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+let year = Object.keys(DATA)[0];
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(have)); } catch (e) {} };
+let kind = {};
+try { kind = JSON.parse(localStorage.getItem('ueei-kind-v1') || '{}'); } catch (e) {}
+const saveKind = () => { try { localStorage.setItem('ueei-kind-v1', JSON.stringify(kind)); } catch (e) {} };
+let mode = 'all';
+try { mode = localStorage.getItem('ueei-mode') || (Object.keys(kind).length ? 'kind' : 'all'); } catch (e) {}
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem('ueei-notes-v1') || '{}'); } catch (e) {}
+const saveNotes = () => { try { localStorage.setItem('ueei-notes-v1', JSON.stringify(notes)); } catch (e) {} };
+const nkey = (y, s, it) => `${y}|${s.serie}|${it.nr}|${it.name}`;
+const kk = (y, s) => `${y}|${s.serie}`;
+const inScope = (y, s, m) => (m || mode) === 'all' || !!kind[kk(y, s)];
+const ids = (y, s, i) => `${y}|${s.serie}|${i}`;
+
+function stats(y, m) {
+  let t = 0, h = 0;
+  (DATA[y] || []).forEach(s => { if (!inScope(y, s, m)) return;
+    s.items.forEach((_, i) => { t++; if (have[ids(y, s, i)]) h++; }); });
+  return [h, t];
+}
+function progress() {
+  const tot = m => { let H = 0, T = 0; Object.keys(DATA).forEach(y => { const [h, t] = stats(y, m); H += h; T += t; }); return [H, T]; };
+  const [H, T] = tot(mode), [kH, kT] = tot('kind'), [aH, aT] = tot('all');
+  const pct = (h, t) => t ? Math.round(h / t * 100) : 0;
+  $('pbar').style.width = pct(H, T) + '%';
+  $('ptxt').textContent = mode === 'kind'
+    ? `⭐ Meine Kindheit: ${kH} von ${kT} Einträgen (${pct(kH, kT)} %) · Alle Serien (Dokumentation): ${aH} von ${aT}`
+    : `Alle Serien: ${aH} von ${aT} Einträgen (${pct(aH, aT)} %) · davon Kindheit: ${kH} von ${kT}`;
+  document.querySelectorAll('#tabs button').forEach(b => {
+    const [h, t] = stats(b.dataset.y); b.textContent = `${b.dataset.y} · ${h}/${t}`;
+  });
+}
+function tabs() {
+  $('tabs').innerHTML = '';
+  Object.keys(DATA).forEach(y => {
+    const b = document.createElement('button');
+    b.dataset.y = y; b.className = y === year ? 'on' : '';
+    b.onclick = () => { year = y; tabs(); render(); };
+    $('tabs').append(b);
+  });
+  progress();
+}
+function render() {
+  const q = $('q').value.toLowerCase(), f = $('flt').value, box = $('list');
+  box.innerHTML = '';
+  const years = q ? Object.keys(DATA) : [year];
+  let nSer = 0, nIt = 0;
+  years.forEach(yr => {
+  const part = document.createDocumentFragment();
+  (DATA[yr] || []).forEach(s => {
+    if (mode === 'kind' && !kind[kk(yr, s)]) return;
+    const items = s.items.map((it, i) => ({ it, i, id: ids(yr, s, i) }))
+      .filter(({ it, id }) => (!q || (yr + ' ' + it.name + it.nr + s.serie).toLowerCase().includes(q)) &&
+        (f === 'all' || (f === 'have') === !!have[id]));
+    if (!items.length) return;
+    const d = document.createElement('details');
+    d.className = 'serie'; d.open = !!q || f !== 'all';
+    const cnt = document.createElement('span');
+    const upd = () => {
+      const h = s.items.filter((_, i) => have[ids(yr, s, i)]).length;
+      cnt.textContent = `${h}/${s.items.length}`; cnt.className = 'cnt' + (h === s.items.length ? ' full' : '');
+    };
+    d.innerHTML = `<summary><span><b>${s.serie}</b><br><span class="mut">${s.typ || ''}</span></span></summary>`;
+    d.firstChild.append(cnt); upd();
+    if (s.ek) { const pics = gallery(s.ek); if (pics.length) { const gb = document.createElement('button'); gb.className = 'sbtn'; gb.textContent = '📷 ' + pics.length;
+      gb.onclick = e => { e.preventDefault(); e.stopPropagation(); openLB(pics); }; d.firstChild.append(gb); } }
+    const star = document.createElement('button'); star.className = 'sbtn';
+    const flag = () => !!kind[kk(yr, s)];
+    const upStar = () => { star.textContent = flag() ? '⭐' : '☆'; star.title = flag() ? 'Hatte ich als Kind (klicken zum Entfernen)' : 'Als Kindheits-Serie markieren';
+      d.classList.toggle('doc', mode === 'all' && Object.keys(kind).length > 0 && !flag()); };
+    star.onclick = e => { e.preventDefault(); e.stopPropagation();
+      if (flag()) delete kind[kk(yr, s)]; else kind[kk(yr, s)] = 1;
+      saveKind(); upStar(); progress(); if (mode === 'kind' && !flag()) d.remove(); };
+    d.firstChild.append(star); upStar();
+    const g = document.createElement('div'); g.className = 'grid';
+    items.forEach(({ it, id }) => {
+      const l = document.createElement('label');
+      l.className = 'item' + (have[id] ? ' have' : '');
+      l.innerHTML = `<input type="checkbox" ${have[id] ? 'checked' : ''}>
+        ${it.img ? `<img src="${it.img}" loading="lazy" alt="">` : ''}
+        <span><span class="nr">${esc(it.nr)}</span><br>${esc(it.name)}${it.info ? `<br><span class="mut">${esc(it.info)}</span>` : ''}</span>`;
+      l.querySelector('input').onchange = e => {
+        if (e.target.checked) have[id] = 1; else delete have[id];
+        l.classList.toggle('have', e.target.checked); save(); upd(); progress();
+      };
+      const acts = document.createElement('span'); acts.className = 'acts';
+      const bl = bpzFor(yr, s, it);
+      if (bl.length) { const bb = document.createElement('button'); bb.type = 'button'; bb.className = 'sbtn'; bb.textContent = '📄 BPZ';
+        bb.onclick = e => { e.preventDefault(); e.stopPropagation(); openLB(bl.map(b => ({ src: b.src, text: [b.text, it.name].filter(Boolean).join('\n') }))); };
+        acts.append(bb); }
+      const nk = nkey(yr, s, it);
+      const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'sbtn';
+      const ns = document.createElement('span'); ns.className = 'mut nsum';
+      const updNote = () => { const n = notes[nk]; nb.textContent = n ? '📝 Notiz ✓' : '📝 Notiz'; nb.classList.toggle('hasn', !!n);
+        ns.textContent = n ? [n.herkunft, n.wann].filter(Boolean).join(' · ') : ''; };
+      nb.onclick = e => { e.preventDefault(); e.stopPropagation(); openNote(nk, { jahr: yr, serie: s.serie, nr: it.nr, name: it.name }, updNote); };
+      updNote(); acts.append(nb); l.lastElementChild.append(ns, acts);
+      const im = l.querySelector('img');
+      if (im) im.onclick = e => {
+        e.preventDefault();
+        const list = it.fotos && it.fotos.length ? it.fotos.map(f => ({ src: f.img, text: [f.text, it.name, it.info, it.bem].filter(Boolean).join('\n') })) : [{ src: it.img, text: it.name }];
+        openLB(list, 0);
+      };
+      g.append(l);
+    });
+    d.append(g); part.append(d); nSer++; nIt += items.length;
+  });
+  if (q && part.children.length) { const hd = document.createElement('h2'); hd.className = 'yh'; hd.textContent = yr; box.append(hd); }
+  box.append(part);
+  });
+  if (q && nIt) { const info = document.createElement('p'); info.className = 'mut'; info.textContent = `${nIt} ${nIt === 1 ? 'Treffer' : 'Treffer'} in ${nSer} ${nSer === 1 ? 'Serie' : 'Serien'} (alle Jahre)`; box.prepend(info); }
+  if (!box.children.length) box.innerHTML = q
+    ? `<p class="mut">Nichts gefunden${mode === 'kind' ? ' – in der Ansicht „Meine Kindheit“ werden nur markierte Serien durchsucht. Wechsle auf „Alles“, um alles zu durchsuchen.' : ' (alle Jahre durchsucht)'}.</p>`
+    : mode === 'kind' && !Object.keys(kind).some(k => k.startsWith(year + '|'))
+    ? '<p class="mut">In diesem Jahr ist noch keine Serie als Kindheits-Serie markiert. Markiere Serien mit ☆ (Ansicht „Alles“) oder nutze „⭐ Jahr komplett markieren“.</p>'
+    : '<p class="mut">Nichts gefunden.</p>';
+}
+const step = d => { LB.i = (LB.i + d + LB.list.length) % LB.list.length; showLB(); };
+$('lb').onclick = e => { if (e.target === $('lb')) $('lb').classList.remove('show'); };
+$('lbx').onclick = () => $('lb').classList.remove('show');
+$('lbp').onclick = () => step(-1); $('lbnx').onclick = () => step(1);
+document.addEventListener('keydown', e => { if (!$('lb').classList.contains('show')) return;
+  if (e.key === 'Escape') $('lb').classList.remove('show'); if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+$('q').oninput = render; $('flt').onchange = render;
+$('exp').onclick = () => {
+  const blob = new Blob([JSON.stringify({ stand: new Date().toISOString(), have, kind, notes }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meine-sammlung.json'; a.click();
+};
+$('imp').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  try { const j = JSON.parse(await e.target.files[0].text()); have = j.have || {}; if (j.kind) kind = j.kind; if (j.notes) notes = j.notes; save(); saveKind(); saveNotes(); tabs(); render(); }
+  catch (err) { alert('Datei konnte nicht gelesen werden.'); }
+};
+
+// ---- Abgleich mit euro-kat (nur Serienebene, nach Namen) ----
+function abgleich() {
+  const box = $('abgleich'), ek = (window.EUROKAT || {})[year] || [];
+  const fehlt = (DATA[year] || []).filter(s => s.extra).map(s => s.serie);
+  box.innerHTML = `<b>Abgleich ${year}:</b> ${ek.length} Serien bei euro-kat, ${fehlt.length} davon nicht bei ueei-sammler gefunden. Sie stehen unten in der Liste mit dem Vermerk „nur euro-kat“.
+    <p class="mut">Vergleich nur nach Serienname – Schreibweisen können abweichen (z. B. „Formel 1“ / „Formel I“), prüfe Treffer von Hand.</p>
+    <ul>${fehlt.map(n => `<li>${n}</li>`).join('') || '<li>Nichts fehlt 🎉</li>'}</ul>`;
+}
+$('abg').onclick = () => { const b = $('abgleich'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; if (b.style.display === 'block') abgleich(); };
+const _render = render; render = function () { _render(); if ($('abgleich').style.display === 'block') abgleich(); };
+let NC = null;
+function openNote(key, meta, after) {
+  NC = { key, meta, after };
+  const n = notes[key] || {};
+  $('nctx').textContent = `${meta.jahr} · ${meta.serie}${meta.nr ? ' · ' + meta.nr : ''}`;
+  $('ntitle').textContent = meta.name;
+  $('nwann').value = n.wann || ''; $('nherk').value = n.herkunft || ''; $('nvon').value = n.von || ''; $('ntext').value = n.text || '';
+  $('nd').showModal();
+}
+$('nsave').onclick = () => {
+  const n = { wann: $('nwann').value.trim(), herkunft: $('nherk').value, von: $('nvon').value.trim(), text: $('ntext').value.trim() };
+  if (n.wann || n.herkunft || n.von || n.text) { Object.assign(n, NC.meta, { geaendert: new Date().toISOString() }); notes[NC.key] = n; }
+  else delete notes[NC.key];
+  saveNotes(); NC.after(); $('nd').close();
+};
+$('ndel').onclick = () => { if (notes[NC.key] && !confirm('Diese Notiz löschen?')) return; delete notes[NC.key]; saveNotes(); NC.after(); $('nd').close(); };
+$('ncancel').onclick = () => $('nd').close();
+$('nexp').onclick = () => {
+  const rows = Object.values(notes).sort((a, b) => (a.jahr + a.serie + a.nr).localeCompare(b.jahr + b.serie + b.nr));
+  if (!rows.length) { alert('Es gibt noch keine Notizen.'); return; }
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const head = ['Jahr', 'Serie', 'Nr', 'Name', 'Wann hatte ich es', 'Wie bekommen', 'Von wem / Anlass', 'Notiz', 'Zuletzt geändert'];
+  const csv = [head, ...rows.map(n => [n.jahr, n.serie, n.nr, n.name, n.wann, n.herkunft, n.von, n.text, n.geaendert])].map(r => r.map(q).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'meine-notizen.csv'; a.click();
+};
+$('jall').onclick = () => { (DATA[year] || []).forEach(s => { kind[kk(year, s)] = 1; }); saveKind(); tabs(); render(); };
+$('jnone').onclick = () => { if (!confirm(`Alle Kindheits-Markierungen für ${year} entfernen? (Abgehakte Einträge bleiben erhalten.)`)) return;
+  (DATA[year] || []).forEach(s => { delete kind[kk(year, s)]; }); saveKind(); tabs(); render(); };
+$('mode').value = mode;
+$('mode').onchange = () => { mode = $('mode').value; try { localStorage.setItem('ueei-mode', mode); } catch (e) {} tabs(); render(); };
+tabs(); render();
+</script>
+</body>
+</html>
